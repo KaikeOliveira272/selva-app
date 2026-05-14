@@ -1,0 +1,33 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Produto {
+  id          Int           @id @default(autoincrement())
+  nome        String
+  preco       Float
+  itens       ItemComanda[]
+}
+
+model Comanda {
+  id            Int           @id @default(autoincrement())
+  identificador String
+  aberta        Boolean       @default(true)
+  total         Float         @default(0)
+  createdAt     DateTime      @default(now())
+  itens         ItemComanda[]
+}
+
+model ItemComanda {
+  id         Int     @id @default(autoincrement())
+  comandaId  Int
+  produtoId  Int
+  quantidade Int
+  comanda    Comanda @relation(fields: [comandaId], references: [id])
+  produto    Produto @relation(fields: [produtoId], references: [id])
+}

@@ -1,0 +1,61 @@
+# --- DEPENDÊNCIAS (Node & Expo) ---
+node_modules/
+.pnp
+.pnp.js
+jspm_packages/
+
+# --- DADOS SENSÍVEIS (Backend & API) ---
+.env
+.env.local
+.env*.local
+*.pem
+*.key
+
+# --- PRISMA & BANCO DE DADOS ---
+# Mantemos o schema e o server.js, mas ignoramos migrations se quiser um banco limpo
+# /backend/prisma/migrations/ 
+/generated/prisma
+*.db
+*.db-journal
+
+# --- EXPO & MOBILE ---
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+app-example
+/ios
+/android
+
+# --- NATIVE & CHAVES ---
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
+# --- METRO & DEBUG ---
+.metro-health-check*
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+# Adicionando variações encontradas nos seus arquivos anteriores:
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# --- CONFIGURAÇÕES DE EDITOR (VS Code / JetBrains) ---
+.vscode/
+.idea/
+*.tsbuildinfo
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.swp
+
+# --- SISTEMA OPERACIONAL ---
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
