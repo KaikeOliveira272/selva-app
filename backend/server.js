@@ -24,6 +24,38 @@ app.get('/produtos', async (req, res) => {
   }
 });
 
+// Criar Produto
+app.post('/produtos', async (req, res) => {
+  const { nome, preco } = req.body;
+  try {
+    const novo = await prisma.produto.create({ data: { nome, preco: Number(preco) } });
+    res.status(201).json(novo);
+  } catch (e) { res.status(400).json({ erro: "Erro ao criar produto" }); }
+});
+
+// Editar Produto
+app.put('/produtos/:id', async (req, res) => {
+  const { id } = req.params;
+  const { nome, preco } = req.body;
+  try {
+    const atualizado = await prisma.produto.update({
+      where: { id: Number(id) },
+      data: { nome, preco: Number(preco) }
+    });
+    res.json(atualizado);
+  } catch (e) { res.status(400).json({ erro: "Erro ao editar" }); }
+});
+
+// Deletar Produto
+app.delete('/produtos/:id', async (req, res) => {
+  const { id } = req.params;
+  try {
+    await prisma.produto.delete({ where: { id: Number(id) } });
+    res.json({ mensagem: "Deletado" });
+  } catch (e) { res.status(400).json({ erro: "Produto em uso em comandas não pode ser deletado" }); }
+});
+
+
 // --- 3. COMANDAS (GERAL) ---
 
 // Criar nova comanda
@@ -56,35 +88,30 @@ app.get('/comandas/abertas', async (req, res) => {
   }
 });
 
-// Criar Produto
-app.post('/produtos', async (req, res) => {
-  const { nome, preco } = req.body;
-  try {
-    const novo = await prisma.produto.create({ data: { nome, preco: Number(preco) } });
-    res.status(201).json(novo);
-  } catch (e) { res.status(400).json({ erro: "Erro ao criar produto" }); }
-});
-
-// Editar Produto
-app.put('/produtos/:id', async (req, res) => {
+/* * =======================================================
+ * ADICIONADO: ROTA PARA EDITAR IDENTIFICADOR DA COMANDA
+ * =======================================================
+ * Atualiza o nome/mesa e retorna o objeto completo com os itens
+ * para que o front-end não perca a renderização da lista interna.
+ */
+app.patch('/comandas/:id', async (req, res) => {
   const { id } = req.params;
-  const { nome, preco } = req.body;
+  const { identificador } = req.body;
+
   try {
-    const atualizado = await prisma.produto.update({
+    const comandaAtualizada = await prisma.comanda.update({
       where: { id: Number(id) },
-      data: { nome, preco: Number(preco) }
+      data: { identificador },
+      include: { 
+        itens: { 
+          include: { produto: true } 
+        } 
+      }
     });
-    res.json(atualizado);
-  } catch (e) { res.status(400).json({ erro: "Erro ao editar" }); }
-});
-
-// Deletar Produto
-app.delete('/produtos/:id', async (req, res) => {
-  const { id } = req.params;
-  try {
-    await prisma.produto.delete({ where: { id: Number(id) } });
-    res.json({ mensagem: "Deletado" });
-  } catch (e) { res.status(400).json({ erro: "Produto em uso em comandas não pode ser deletado" }); }
+    res.json(comandaAtualizada);
+  } catch (error) {
+    res.status(400).json({ erro: "Erro ao atualizar o identificador da comanda." });
+  }
 });
 
 // Rota para excluir uma comanda e seus itens
@@ -138,6 +165,7 @@ app.get('/comandas/fechadas', async (req, res) => {
     res.status(500).json({ erro: "Erro ao buscar histórico." });
   }
 });
+
 
 // --- 4. ITENS DA COMANDA (ADIÇÃO/REMOÇÃO) ---
 
