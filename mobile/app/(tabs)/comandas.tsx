@@ -10,6 +10,9 @@ export default function ComandasScreen() {
   const [novoId, setNovoId] = useState('');
   const [buscaProduto, setBuscaProduto] = useState('');
   
+  // NOVO ESTADO: Termo para filtrar as comandas na lista inicial
+  const [buscaComanda, setBuscaComanda] = useState('');
+  
   const navigation = useNavigation();
 
   // Função para carregar lista global
@@ -21,6 +24,12 @@ export default function ComandasScreen() {
       ]);
       setComandas(resComandas.data);
       setProdutos(resProdutos.data);
+
+      // Mantém os dados internos sincronizados se a comanda estiver aberta na VIEW 2
+      if (comandaSelecionada) {
+        const atualizada = resComandas.data.find((c: any) => c.id === comandaSelecionada.id);
+        if (atualizada) setComandaSelecionada(atualizada);
+      }
     } catch (e) { 
       console.log("Erro ao carregar lista:", e);
     }
@@ -40,16 +49,11 @@ export default function ComandasScreen() {
     }
   };
 
-  /**
-   * CORREÇÃO DA NAVEGAÇÃO:
-   * Este useEffect escuta o evento de 'tabPress' (se usar abas) ou 'focus'.
-   * Se o usuário clicar no botão "Comandas" do menu, ele limpa a seleção.
-   */
   useEffect(() => {
     const unsubscribe = navigation.addListener('tabPress', (e) => {
-      // Se já estiver na tela de comandas e clicar no ícone novamente:
       setComandaSelecionada(null);
       setBuscaProduto('');
+      setBuscaComanda(''); // Limpa a barra de buscas ao resetar a aba
     });
 
     return unsubscribe;
@@ -59,7 +63,7 @@ export default function ComandasScreen() {
   useFocusEffect(
     useCallback(() => {
       carregarDadosIniciais();
-    }, [])
+    }, [comandaSelecionada?.id])
   );
 
   const criarComanda = async () => {
@@ -71,6 +75,34 @@ export default function ComandasScreen() {
     } catch (e) {
       Alert.alert("Erro", "Não foi possível abrir a comanda.");
     }
+  };
+
+  // NOVA FUNÇÃO: Disparada ao clicar no título interno da comanda (VIEW 2)
+  const editarComanda = (item: any) => {
+    Alert.prompt(
+      "Editar Identificador",
+      "Digite o novo nome ou número da mesa:",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Salvar",
+          onPress: async (novoNome) => {
+            if (!novoNome || novoNome.trim() === '') return;
+            try {
+              // Rota PATCH que criamos no back-end
+              const res = await api.patch(`/comandas/${item.id}`, { identificador: novoNome });
+              // Atualiza o estado da tela com os novos dados estruturados retornados pelo back
+              setComandaSelecionada(res.data);
+              carregarDadosIniciais();
+            } catch (e) {
+              Alert.alert("Erro", "Não foi possível editar o nome da comanda.");
+            }
+          }
+        }
+      ],
+      "plain-text",
+      item.identificador
+    );
   };
 
   const alterarItem = async (produtoId: number, acao: 'adicionar' | 'remover') => {
@@ -114,6 +146,7 @@ export default function ComandasScreen() {
       { text: "Cancelar" },
       { text: "Excluir", style: "destructive", onPress: async () => {
           await api.delete(`/comandas/${id}`);
+          setComandaSelecionada(null);
           carregarDadosIniciais();
       }}
     ]);
@@ -125,6 +158,12 @@ export default function ComandasScreen() {
 
   const produtosFiltrados = produtos.filter(p => 
     p.nome.toLowerCase().includes(buscaProduto.toLowerCase())
+  );
+
+  // NOVO FILTRO: Filtra as comandas na View 1 por Identificador ou ID numérico direto
+  const comandasFiltradas = comandas.filter(c =>
+    c.identificador.toLowerCase().includes(buscaComanda.toLowerCase()) ||
+    c.id.toString() === buscaComanda.trim()
   );
 
   // VIEW 1: LISTA (ESTADO DEFAULT)
@@ -145,8 +184,17 @@ export default function ComandasScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* INPUT DE BUSCA DE COMANDAS */}
+        <TextInput 
+          style={styles.searchComanda} 
+          placeholder="Buscar comanda por nome ou ID..." 
+          placeholderTextColor="#666" 
+          value={buscaComanda} 
+          onChangeText={setBuscaComanda} 
+        />
+
         <FlatList 
-          data={comandas} 
+          data={comandasFiltradas} 
           keyExtractor={item => item.id.toString()} 
           renderItem={({ item }) => (
             <View style={styles.cardWrapper}>
@@ -177,7 +225,15 @@ export default function ComandasScreen() {
         <Text style={styles.back}>← Voltar para Lista</Text>
       </TouchableOpacity>
       
-      <Text style={styles.title}>{comandaSelecionada.identificador}</Text>
+      {/* TÍTULO EM BOTÃO INTERATIVO PARA EDIÇÃO DE NOME */}
+      <TouchableOpacity 
+        style={styles.titleEditContainer} 
+        onPress={() => editarComanda(comandaSelecionada)}
+        activeOpacity={0.7}
+      >
+        <Text style={styles.titleInternal}>{comandaSelecionada.identificador}</Text>
+        <Text style={styles.editIcon}> ✏️</Text>
+      </TouchableOpacity>
       
       <TextInput 
         style={styles.searchProduct} 
@@ -228,10 +284,14 @@ export default function ComandasScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#121212', padding: 20, paddingTop: 60 },
   title: { fontSize: 26, color: '#fff', fontWeight: 'bold', marginBottom: 20 },
+  titleInternal: { fontSize: 26, color: '#fff', fontWeight: 'bold' },
+  titleEditContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 20, alignSelf: 'flex-start' },
+  editIcon: { fontSize: 18, color: '#00ff00', opacity: 0.8 },
   row: { flexDirection: 'row', marginBottom: 20 },
   input: { flex: 1, backgroundColor: '#1E1E1E', color: '#fff', padding: 12, borderRadius: 8 },
   btnAdd: { backgroundColor: '#00ff00', width: 50, marginLeft: 10, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
   btnText: { fontSize: 24, fontWeight: 'bold' },
+  searchComanda: { backgroundColor: '#1E1E1E', color: '#fff', padding: 12, borderRadius: 8, marginBottom: 20, borderWidth: 1, borderColor: '#333' },
   cardWrapper: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
   cardComanda: { flex: 1, backgroundColor: '#1E1E1E', padding: 20, borderRadius: 12, borderLeftWidth: 5, borderLeftColor: '#00ff00' },
   cardTitle: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
